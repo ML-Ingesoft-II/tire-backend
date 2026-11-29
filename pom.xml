@@ -55,11 +55,10 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- H2 (test - pruebas rapidas) -->
+        <!-- H2 (pruebas rapidas y perfil standalone h2 en contenedor) -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
-            <scope>test</scope>
         </dependency>
 
         <!-- JWT (jjwt) -->

@@ -1,0 +1,19 @@
+# .dockerignore: lo que NO se copia al contexto de construccion de la imagen
+target/
+.git/
+.github/
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.iml
+*.log
+*.p12
+node_modules/
+tire_alert_service/
+postman/
+Dockerfile*
+compose.yaml
+docker-compose.yml
+README.md

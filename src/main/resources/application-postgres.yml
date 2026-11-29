@@ -1,0 +1,5 @@
+# Perfil "postgres": fuerza configuracion PostgreSQL desde application.yml
+# (util en Docker Compose para desactivar el perfil por defecto "h2" del Dockerfile).
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver

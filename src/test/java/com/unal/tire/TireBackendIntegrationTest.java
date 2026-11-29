@@ -394,4 +394,12 @@ class TireBackendIntegrationTest {
                 .andExpect(jsonPath("$.totalElementos").exists())
                 .andExpect(jsonPath("$.contenido").isArray());
     }
+
+    @Test
+    void endpointSaludResponde200SinAutenticacion() throws Exception {
+        mockMvc.perform(get("/api/v1/salud"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado", is("OK")))
+                .andExpect(jsonPath("$.servicio", is("tire-backend")));
+    }
 }

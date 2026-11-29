@@ -28,6 +28,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     private static final String[] RUTAS_PUBLICAS = {
+            "/api/v1/salud",
             "/auth/registro",
             "/auth/sesion",
             "/auth/renovar",
