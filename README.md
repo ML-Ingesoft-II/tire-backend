@@ -87,15 +87,18 @@ aplicación → dominio).
 
 ## Puesta en marcha en local
 
-### Requisitos
+### Opción recomendada: todo con Docker Compose (sin instalar Java ni PostgreSQL)
 
-- JDK 17
-- Docker y Docker Compose
-- (Opcional) Maven; el repositorio incluye el wrapper `./mvnw`.
+**Requisitos:** Docker y Docker Compose.
 
-### 1. Variables de entorno
+1. Clona el repositorio y entra a la carpeta del proyecto:
 
-Copia la plantilla y ajusta si lo necesitas:
+```bash
+git clone https://github.com/ML-Ingesoft-II/tire-backend.git
+cd tire-backend
+```
+
+2. Crea el archivo `.env` a partir de la plantilla:
 
 ```bash
 cp .env.example .env
@@ -103,37 +106,64 @@ cp .env.example .env
 
 | Variable | Descripción | Valor por defecto |
 |---|---|---|
-| `PORT` | Puerto HTTP del backend | `8080` |
-| `DATABASE_URL` | URL JDBC de PostgreSQL | `jdbc:postgresql://localhost:5432/tire_db` |
-| `DATABASE_USERNAME` | Usuario de la base de datos | `tire_user` |
-| `DATABASE_PASSWORD` | Contraseña de la base de datos | `tire_password` |
-| `JWT_SECRET` | Secreto HMAC-SHA para firmar los JWT | *(valor de ejemplo en `.env.example`)* |
+| `DB_NAME` | Nombre de la base de datos PostgreSQL | `tire_db` |
+| `DB_USER` | Usuario de la base de datos | `usuario_ejemplo` |
+| `DB_PASSWORD` | Contraseña de la base de datos | `clave_ficticia_cambiar` |
+| `JWT_SECRET` | Secreto HMAC-SHA (mín. 32 caracteres) para firmar los JWT | *(valor ficticio en `.env.example`)* |
 | `JWT_EXPIRATION_MS` | Vigencia del token en milisegundos | `3600000` (1 h) |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos (CSV) | `http://localhost:5173,http://localhost:3000` |
 
-> **Seguridad:** `.env` está en `.gitignore`. Nunca subas secretos al repositorio.
-> En producción genera un `JWT_SECRET` propio y robusto.
+> **Seguridad:** `.env` está en `.gitignore`. Nunca subas secretos reales al repositorio.
+> En producción genera un `JWT_SECRET` propio y robusto (mínimo 32 bytes).
 
-### 2. Levantar PostgreSQL con Docker Compose
+3. Levanta PostgreSQL, la API y Adminer con un solo comando:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-Esto inicia `postgres:16-alpine` con la base `tire_db`, usuario `tire_user` y
-contraseña `tire_password`, publicando el puerto `5432`.
+- **Backend API:** `http://localhost:8080`
+- **Endpoint de salud:** `http://localhost:8080/api/v1/salud`
+- **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **Adminer (gestor web de BD):** `http://localhost:8081` (sistema `PostgreSQL`, servidor `db`, base `tire_db`, usuario y contraseña de `.env`)
 
-### 3. Ejecutar el backend
+Para ver los registros de la API o detener los servicios:
 
 ```bash
-./mvnw spring-boot:run
+docker compose logs -f api
+docker compose down          # detiene contenedores conservando los datos en el volumen
+```
+
+*(Si deseas cargar datos de demostración al levantar Compose, puedes ejecutar `SPRING_PROFILES_ACTIVE=seed docker compose up -d`. Ten en cuenta que el perfil `seed` usa `create-drop` y reinicia la base de datos en cada arranque).*
+
+---
+
+### Opción alternativa: desarrollo local con Maven
+
+#### Requisitos
+
+- JDK 17
+- Docker y Docker Compose (para PostgreSQL)
+- (Opcional) Maven; el repositorio incluye el wrapper `./mvnw`.
+
+#### 1. Levantar solo PostgreSQL con Docker Compose
+
+```bash
+cp .env.example .env
+docker compose up -d db
+```
+
+#### 2. Ejecutar el backend
+
+```bash
+DATABASE_USERNAME=usuario_ejemplo DATABASE_PASSWORD=clave_ficticia_cambiar ./mvnw spring-boot:run
 ```
 
 El servicio queda disponible en `http://localhost:8080`.
 
 > El esquema se crea/actualiza automáticamente (`spring.jpa.hibernate.ddl-auto=update`).
 
-### 4. Cargar datos de ejemplo (seeder)
+#### 3. Cargar datos de ejemplo (seeder)
 
 Para poblar la base con datos de demostración —la flota **Transportes Andinos**,
 la despachadora **Laura Gómez**, 24 conductores con sus viajes en curso, eventos
@@ -168,13 +198,16 @@ backend sin el perfil: `./mvnw spring-boot:run`.
 > También puedes activar el perfil con una variable de JVM:
 > `./mvnw spring-boot:run -Dspring-boot.run.profiles=seed`.
 
-### Alternativa: todo en contenedores
+### Alternativa: imagen Docker independiente (H2 en memoria)
 
-El `Dockerfile` es multi-stage (build con Maven + Temurin 17, runtime con JRE 17
-Alpine). Para construir la imagen del backend:
+El `Dockerfile` es multi-stage (build con Maven + JDK 17, runtime con JRE 17
+Alpine y usuario sin privilegios `tire`). Por defecto usa el perfil `h2` cuando
+se ejecuta de forma aislada:
 
 ```bash
-docker build -t tire-backend .
+docker build -t tire-backend:0.8.0 .
+docker run -d -p 8080:8080 --name api -e JWT_SECRET=clave_secreta_de_prueba_minimo_32_caracteres tire-backend:0.8.0
+curl -i http://localhost:8080/api/v1/salud
 ```
 
 ### Ejecutar en modo depuración (breakpoints)
@@ -229,6 +262,7 @@ JWT) obtenido de `POST /auth/sesion` para probar los endpoints protegidos.
 
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
+| GET | `/api/v1/salud` | Público | Verificar disponibilidad del servicio (`200 OK`) |
 | POST | `/auth/registro` | Público | Registrar usuario (conductor particular) |
 | POST | `/auth/sesion` | Público | Iniciar sesión (devuelve `accessToken` y `refreshToken`) |
 | POST | `/auth/renovar` | Público | Renovar tokens con `refreshToken` |
@@ -307,7 +341,7 @@ En la carpeta `postman/` encontrarás:
 
 Pasos:
 
-1. Levanta el backend (`./mvnw spring-boot:run`) y PostgreSQL (`docker compose up -d`).
+1. Levanta todo el entorno con Docker Compose (`docker compose up -d --build`) o levanta PostgreSQL (`docker compose up -d db`) junto con el backend (`./mvnw spring-boot:run`).
 2. Importa la colección y el entorno en Postman.
 3. Selecciona el entorno **Tire - Local**.
 4. Abre el **Collection Runner**, elige la colección en orden y ejecuta.

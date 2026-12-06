@@ -1,0 +1,12 @@
+# Dockerfile de una sola etapa (solo para comparacion de tamano en E8)
+FROM maven:3.9-eclipse-temurin-17
+WORKDIR /app
+
+COPY pom.xml .
+COPY src ./src
+RUN mvn -B clean package -DskipTests
+
+EXPOSE 8080
+ENV SPRING_PROFILES_ACTIVE=h2
+
+ENTRYPOINT ["sh", "-c", "java -jar target/tire-backend-*.jar"]
