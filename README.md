@@ -1,4 +1,4 @@
-# Tire — Backend (Prototipo 2 — v0.2.0)
+# Tire — Backend (Prototipo 2 — v0.8.0)
 
 **Tire** es un sistema que previene accidentes viales causados por **microsueños** en
 conductores de transporte de carga y particulares. Detecta episodios de fatiga en
