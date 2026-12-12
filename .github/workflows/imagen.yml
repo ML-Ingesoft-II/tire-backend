@@ -5,7 +5,7 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write    # permiso para crear la release
   packages: write    # permiso para publicar en ghcr.io
 
 jobs:
@@ -32,3 +32,9 @@ jobs:
           tags: |
             ${{ env.IMAGEN }}:${{ github.ref_name }}
             ${{ env.IMAGEN }}:latest
+
+      # Crea la release de la etiqueta con notas generadas desde los PR
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" --generate-notes --title "Tire ${{ github.ref_name }}"

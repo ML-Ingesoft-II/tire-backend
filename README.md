@@ -1,4 +1,6 @@
-# Tire — Backend (Prototipo 2 — v0.8.0)
+# Tire — Backend (v1.0.0)
+
+[![CI](https://github.com/ML-Ingesoft-II/tire-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/ML-Ingesoft-II/tire-backend/actions/workflows/ci.yml)
 
 **Tire** es un sistema que previene accidentes viales causados por **microsueños** en
 conductores de transporte de carga y particulares. Detecta episodios de fatiga en
@@ -22,6 +24,26 @@ Hexagonal (Puertos y Adaptadores)** estricta.
 - Óscar Iván Ulises Gutiérrez Palacios
 - Juan Camilo Vergara Tao
 - Julián Esteban Cadena Rojas
+
+---
+
+## Diagrama de contenedores
+
+```mermaid
+flowchart LR
+    app["App del conductor<br/>(React Native + Expo)"]
+    panel["Panel del despachador<br/>(Next.js 14, proxy /api/*)"]
+    api["tire-backend<br/>(Spring Boot, puerto 8080)"]
+    db[("PostgreSQL 17<br/>volumen datos-db")]
+    clima["Open-Meteo<br/>(clima)"]
+
+    app -- "HTTP/JSON + JWT" --> api
+    panel -- "HTTP/JSON + JWT" --> api
+    api -- "JDBC" --> db
+    api -- "HTTPS" --> clima
+```
+
+`docker compose up --build` levanta `api`, `db` (PostgreSQL 17 con los datos semilla por defecto) y Adminer. El cliente web ([`web-dashboard`](https://github.com/ML-Ingesoft-II/web-dashboard)) corre aparte, como en el Prototipo 2, apuntando a `http://localhost:8080` (o `http://<IP del PC>:8080`); la app móvil del conductor queda proyectada como cliente consumidor del mismo contrato OpenAPI.
 
 ---
 
@@ -78,7 +100,7 @@ aplicación → dominio).
 ## Stack tecnológico
 
 - Java 17, Spring Boot 3.2.5 (Web, Validation, Security, Data JPA)
-- PostgreSQL 16 (producción/desarrollo) · H2 en modo PostgreSQL (tests)
+- PostgreSQL 17 (producción/desarrollo) · H2 en modo PostgreSQL (tests y ejecución aislada)
 - JWT con JJWT 0.12.5 · BCrypt
 - springdoc-openapi (Swagger UI) 2.5.0
 - Errores bajo estándar **RFC 9457** (`application/problem+json`)
@@ -112,6 +134,7 @@ cp .env.example .env
 | `JWT_SECRET` | Secreto HMAC-SHA (mín. 32 caracteres) para firmar los JWT | *(valor ficticio en `.env.example`)* |
 | `JWT_EXPIRATION_MS` | Vigencia del token en milisegundos | `3600000` (1 h) |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos (CSV) | `http://localhost:5173,http://localhost:3000` |
+| `SPRING_PROFILES_ACTIVE` | Perfiles de Spring (`postgres,seed` siembra datos de ejemplo al iniciar; `postgres` conserva los datos) | `postgres,seed` |
 
 > **Seguridad:** `.env` está en `.gitignore`. Nunca subas secretos reales al repositorio.
 > En producción genera un `JWT_SECRET` propio y robusto (mínimo 32 bytes).
@@ -134,7 +157,19 @@ docker compose logs -f api
 docker compose down          # detiene contenedores conservando los datos en el volumen
 ```
 
-*(Si deseas cargar datos de demostración al levantar Compose, puedes ejecutar `SPRING_PROFILES_ACTIVE=seed docker compose up -d`. Ten en cuenta que el perfil `seed` usa `create-drop` y reinicia la base de datos en cada arranque).*
+> **Datos de ejemplo al iniciar:** por defecto `compose.yaml` y `.env.example` usan `SPRING_PROFILES_ACTIVE=postgres,seed`, por lo que `SeedDataRunner` carga automáticamente la flota **Transportes Andinos**, la despachadora **Laura Gómez** (`laura.gomez@tandinos.co` / `Password123`) y 24 conductores (como `apineda@tandinos.co` / `Pineda2337`). El perfil `seed` usa `ddl-auto=create-drop`, así que recrea el esquema en cada arranque; para conservar datos entre reinicios cambia `SPRING_PROFILES_ACTIVE=postgres` en `.env`.
+
+4. *(Opcional)* Levantar el cliente web ([`web-dashboard`](https://github.com/ML-Ingesoft-II/web-dashboard)) apuntando al backend de Compose:
+
+```bash
+git clone https://github.com/ML-Ingesoft-II/web-dashboard.git
+cd web-dashboard
+cp .env.example .env.local
+npm ci
+npm run dev
+```
+
+El panel queda disponible en `http://localhost:3000` (inicia sesión como despachador con `laura.gomez@tandinos.co` / `Password123`, o verifica el rechazo `403` intentando entrar con un conductor como `apineda@tandinos.co` / `Pineda2337`).
 
 ---
 
@@ -205,8 +240,8 @@ Alpine y usuario sin privilegios `tire`). Por defecto usa el perfil `h2` cuando
 se ejecuta de forma aislada:
 
 ```bash
-docker build -t tire-backend:0.8.0 .
-docker run -d -p 8080:8080 --name api -e JWT_SECRET=clave_secreta_de_prueba_minimo_32_caracteres tire-backend:0.8.0
+docker build -t tire-backend:1.0.0 .
+docker run -d -p 8080:8080 --name api -e JWT_SECRET=clave_secreta_de_prueba_minimo_32_caracteres tire-backend:1.0.0
 curl -i http://localhost:8080/api/v1/salud
 ```
 
@@ -246,6 +281,24 @@ para trazar el valor de un DTO sin interrumpir el flujo.
 > `TireBackendIntegrationTest` en modo *Debug* desde el IDE (no requiere JDWP
 > remoto: el IDE lanza la JVM de la prueba ya en modo depuración) y coloca el
 > breakpoint en el código de producción que la prueba ejercita.
+
+---
+
+## Capturas del flujo principal
+
+Evidencia del cliente web (`web-dashboard`) conectado al backend con los datos semilla:
+
+| Inicio de sesión (`DESPACHADOR`) | Acceso denegado `403` (`CONDUCTOR`) |
+|---|---|
+| ![Login despachador](docs/capturas/p01-login.png) | ![Acceso denegado 403](docs/capturas/p06-403.png) |
+
+| Estado de la flota y alerta crítica (HU-23 / HU-20) | Listado de conductores (HU-05 / HU-06) |
+|---|---|
+| ![Estado de la flota](docs/capturas/p02-flota.png) | ![Listado de conductores](docs/capturas/p03-conductores.png) |
+
+| Registro de conductor (HU-05) | Conductor registrado en la flota |
+|---|---|
+| ![Registro de conductor](docs/capturas/p04-registro.png) | ![Conductor creado](docs/capturas/p05-exito.png) |
 
 ---
 
@@ -305,10 +358,29 @@ corren en cualquier máquina **sin necesidad de Docker ni PostgreSQL encendidos*
 .\mvnw.cmd clean test
 ```
 
-La suite cuenta con **105 pruebas automatizadas** organizadas en tres capas:
+La suite cuenta con **106 pruebas automatizadas** organizadas en tres capas:
 1. **47 Pruebas unitarias de dominio puro** (`src/test/java/com/unal/tire/domain/`): verifican agregados (`Viaje`, `PerfilConductor`, `Flota`, `Usuario`), entidades (`EventoFatiga`, `AlertaCritica`), Value Objects (`Ubicacion`), y la máquina de estados GoF State del nivel de alerta (`NORMAL → PRECAUCION → CRITICO`).
 2. **43 Pruebas unitarias de aplicación con dobles Mockito** (`src/test/java/com/unal/tire/application/service/`): verifican la orquestación, reglas de negocio e interacción con los puertos en `GestionConductoresServiceTest`, `AutenticacionServiceTest`, `GestionViajesServiceTest` y `GestionAlertasServiceTest`.
-3. **15 Pruebas de integración de la API** (`src/test/java/com/unal/tire/TireBackendIntegrationTest.java`): prueban los endpoints REST mediante `MockMvc` con seguridad JWT, validaciones RFC 9457 (códigos 200, 201, 204, 400, 401, 403, 404, 409), paginación y flujos completos.
+3. **16 Pruebas de integración de la API** (`src/test/java/com/unal/tire/TireBackendIntegrationTest.java`): prueban los endpoints REST mediante `MockMvc` con seguridad JWT, validaciones RFC 9457 (códigos 200, 201, 204, 400, 401, 403, 404, 409), paginación, endpoint de salud y flujos completos.
+
+### Historias del flujo principal y sus pruebas
+
+| Historia | Prueba |
+|---|---|
+| HU-02 Iniciar sesión (dos roles y caso `403`) | `AutenticacionServiceTest.iniciarSesion_credencialesValidasConFlota_emiteParDeTokensYRetornaRespuesta` · `TireBackendIntegrationTest.loginDespachadorDevuelveDatosDeFlota` · `TireBackendIntegrationTest.conductorCreandoConductorDevuelve403` |
+| HU-05 y HU-06 Gestión de conductores de la flota (registrar, listar, editar y desactivar) | `GestionConductoresServiceTest.crear_conductorValido_persisteUsuarioYPerfilYRetornaVista` · `TireBackendIntegrationTest.crearConductorValidoDevuelve201` · `TireBackendIntegrationTest.actualizarYDesactivarConductorConTokenDespachador` |
+| HU-23 Estado en tiempo real de la flota | `GestionAlertasServiceTest.obtenerEstadoFlota_conductoresEnViajeYSinViaje_calculaConteosYOrdenaPorGravedad` · `TireBackendIntegrationTest.estadoFlotaDevuelveConteosParaDespachador` |
+| HU-20 y HU-24 Alerta crítica en el panel, atención e historial | `GestionAlertasServiceTest.atenderAlerta_alertaAbierta_marcaAtendidaConDespachadorYPersiste` · `TireBackendIntegrationTest.flujoAlertasCriticasGeneracionConsultaYAtencion` · `TireBackendIntegrationTest.historialEventosConFiltrosYPaginacionDevuelve200` |
+
+### Integración continua
+
+El workflow [`ci.yml`](.github/workflows/ci.yml) corre en cada pull request y en cada push a `main`:
+instala las dependencias, ejecuta `./mvnw verify` (pruebas y reporte JaCoCo), sube la cobertura como
+artefacto (`cobertura-jacoco`) y construye la imagen de Docker sin publicarla. `main` está protegida:
+solo se integra por pull request y con el check en verde.
+
+Al crear una etiqueta `v*`, el workflow [`imagen.yml`](.github/workflows/imagen.yml) publica la imagen
+en GitHub Container Registry y crea la release.
 
 ### Reporte de Cobertura JaCoCo
 
