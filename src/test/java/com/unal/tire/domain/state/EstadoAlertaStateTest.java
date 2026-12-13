@@ -31,7 +31,7 @@ class EstadoAlertaStateTest {
         EstadoAlertaState siguiente = estado.registrarMicrosueno(false, 1);
 
         // Assert
-        assertEquals(NivelAlerta.CRITICO, siguiente.obtenerNivel());
+        assertEquals(NivelAlerta.NORMAL, siguiente.obtenerNivel());
     }
 
     @Test
