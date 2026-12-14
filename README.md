@@ -43,7 +43,7 @@ flowchart LR
     api -- "HTTPS" --> clima
 ```
 
-`docker compose up --build` levanta `api`, `db` (PostgreSQL 17 con los datos semilla por defecto) y Adminer. El cliente web ([`web-dashboard`](https://github.com/ML-Ingesoft-II/web-dashboard)) corre aparte, como en el Prototipo 2, apuntando a `http://localhost:8080` (o `http://<IP del PC>:8080`); la app móvil del conductor queda proyectada como cliente consumidor del mismo contrato OpenAPI.
+`docker compose up --build` levanta `api`, `db` (PostgreSQL 17 con los datos semilla por defecto) y Adminer. El cliente web ([`web-dashboard`](https://github.com/ML-Ingesoft-II/web-dashboard)) corre aparte, como en el Prototipo 2, apuntando a `http://localhost:8080` (o `http://<IP del PC>:8080`), y la app móvil del conductor se conecta como cliente consumidor del mismo contrato OpenAPI.
 
 ---
 
@@ -369,6 +369,9 @@ La suite cuenta con **106 pruebas automatizadas** organizadas en tres capas:
 |---|---|
 | HU-02 Iniciar sesión (dos roles y caso `403`) | `AutenticacionServiceTest.iniciarSesion_credencialesValidasConFlota_emiteParDeTokensYRetornaRespuesta` · `TireBackendIntegrationTest.loginDespachadorDevuelveDatosDeFlota` · `TireBackendIntegrationTest.conductorCreandoConductorDevuelve403` |
 | HU-05 y HU-06 Gestión de conductores de la flota (registrar, listar, editar y desactivar) | `GestionConductoresServiceTest.crear_conductorValido_persisteUsuarioYPerfilYRetornaVista` · `TireBackendIntegrationTest.crearConductorValidoDevuelve201` · `TireBackendIntegrationTest.actualizarYDesactivarConductorConTokenDespachador` |
+| HU-09 Iniciar viaje | `GestionViajesServiceTest.iniciarViaje_datosValidosConClima_persisteViajeYRetornaAgregado` |
+| HU-15 Escalamiento de microsueño sin respuesta a alerta crítica | `TireBackendIntegrationTest.cicloViajeMicrosuenoSinRespuestaEscalaACritico` |
+| HU-16 Confirmar alerta en cabina | `GestionViajesServiceTest.confirmarAlerta_viajeExistente_bajaNivelAlertaYPersiste` |
 | HU-23 Estado en tiempo real de la flota | `GestionAlertasServiceTest.obtenerEstadoFlota_conductoresEnViajeYSinViaje_calculaConteosYOrdenaPorGravedad` · `TireBackendIntegrationTest.estadoFlotaDevuelveConteosParaDespachador` |
 | HU-20 y HU-24 Alerta crítica en el panel, atención e historial | `GestionAlertasServiceTest.atenderAlerta_alertaAbierta_marcaAtendidaConDespachadorYPersiste` · `TireBackendIntegrationTest.flujoAlertasCriticasGeneracionConsultaYAtencion` · `TireBackendIntegrationTest.historialEventosConFiltrosYPaginacionDevuelve200` |
 
